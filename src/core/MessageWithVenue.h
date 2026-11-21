@@ -1,3 +1,5 @@
+#pragma once
+
 #include "Protocol-Venue.h"
 #include "FIXMessage.h"
 #include "ITCHTypes_BIST.h"
@@ -13,7 +15,6 @@
 #include <boost/lockfree/spsc_queue.hpp>
 #include "CustomSpscQueue.h"
 
-#pragma once
 
 template <typename T>
 struct MessageWithVenue

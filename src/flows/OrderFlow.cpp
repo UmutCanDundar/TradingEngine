@@ -31,7 +31,7 @@ void OrderFlow::start()
     
         try 
         {
-            configure_realtime(sched_get_priority_max(SCHED_FIFO)); 
+            configure_realtime(sched_get_priority_max(SCHED_FIFO) / 2); 
             configure_affinity(13);        
             run_clickhouse_writer();
         }
@@ -42,7 +42,7 @@ void OrderFlow::start()
     });
 }
 
-void OrderFlow::run_order_manager() noexcept
+void OrderFlow::run_order_manager()
 {
     while (running_.load(std::memory_order_acquire))
     {
@@ -51,7 +51,7 @@ void OrderFlow::run_order_manager() noexcept
     }
 }
 
-void OrderFlow::run_clickhouse_writer() noexcept
+void OrderFlow::run_clickhouse_writer()
 {
     while (running_.load(std::memory_order_acquire))
     {

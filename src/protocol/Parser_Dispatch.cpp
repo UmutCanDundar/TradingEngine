@@ -157,6 +157,7 @@ void Parser_Dispatch::parseFIX(RxPacket *pkt)
                parser_to_store_.push(mwv_poolmanager_.get_msgWithVenue<MessageTypes_t>(fixMsg, Venue::BIST));
                // fixparser_.releaseFIX(fixMsg);               
                seq_fix.increase_expected_seq();
+               seq_fix.reset_resend_counter(); 
                
                while(V_t* variant_msg = fixparser_.find_in_pending(seq_fix.get_expected()))
                {
@@ -181,6 +182,7 @@ void Parser_Dispatch::parseFIX(RxPacket *pkt)
                   parser_to_fixbuilder_rx_.push(fixSesMsg);
 
                seq_fix.increase_expected_seq();
+               seq_fix.reset_resend_counter(); 
 
                while(V_t* variant_msg = fixparser_.find_in_pending(seq_fix.get_expected()))
                {
@@ -214,7 +216,7 @@ void Parser_Dispatch::parseFIX(RxPacket *pkt)
 
 void Parser_Dispatch::parseITCH_BIST(RxPacket *pkt) noexcept
 {
-   itchparser_bist_.ItchPacketHandler(pkt);
+   if(!itchparser_bist_.ItchPacketHandler(pkt)) return;
 
    for (size_t msg_index = 0; msg_index < pkt->msg_count; ++msg_index)
    {
@@ -227,7 +229,7 @@ void Parser_Dispatch::parseITCH_BIST(RxPacket *pkt) noexcept
 
 void Parser_Dispatch::parseITCH_NASDAQ(RxPacket *pkt) noexcept
 {
-   itchparser_nasdaq_.ItchPacketHandler(pkt);
+   if(!itchparser_nasdaq_.ItchPacketHandler(pkt)) return;
 
    for (size_t msg_index = 0; msg_index < pkt->msg_count; ++msg_index)
    {

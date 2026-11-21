@@ -18,8 +18,6 @@
 // - Each flow runs in its own thread and operates on its own thread-local or queue-accessed state.
 // - TradingEngine itself is **single-threaded**; all members are created and destroyed from the main
 //   thread.
-// - Inter-thread communication happens strictly via SPSC queues; no internal members are concurrently
-//   mutated.
 // - Atomic `running_` flag is used for safe start/stop coordination across flow threads.
 //
 // PERFORMANCE & DESIGN NOTES:

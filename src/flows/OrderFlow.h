@@ -58,7 +58,7 @@ public:
     void stop() noexcept;
 
 private:
-    void run_order_manager() noexcept;
-    void run_clickhouse_writer() noexcept;
+    void run_order_manager();
+    void run_clickhouse_writer();
 
 };

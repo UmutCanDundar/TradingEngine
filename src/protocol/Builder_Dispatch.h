@@ -85,14 +85,13 @@ private:
     TxPacketPoolManager &txPkt_pool_;
     Builder_FIX& fixBuilder_;
     OrderManager& ord_mngr_;
-    Parser_FIX &fixParser_;
 
     Builder_OUCH_BIST ouchBuilder_bist_{sbt_, sess_mngr_};
     Builder_OUCH_NASDAQ ouchBuilder_nasdaq_{sbt_};
 
 public:
     Builder_Dispatch(spscTxPacketQueue_t &builder_to_sender, spscOrderQueue_t &risk_to_builder, spscFIXRxSessionQueue_t &parser_to_fixbuilder_rx, spscFIXTxSessionQueue_t &parser_to_fixbuilder_tx, 
-                     SessionManager &sess_mngr, SoupBinTcp &sbt, LoginController &login, TxPacketPoolManager &txPkt_pool, Builder_FIX &fixBuilder, OrderManager &ord_mngr, Parser_FIX& fixParser) noexcept;
+                     SessionManager &sess_mngr, SoupBinTcp &sbt, LoginController &login, TxPacketPoolManager &txPkt_pool, Builder_FIX &fixBuilder, OrderManager &ord_mngr) noexcept;
 
     bool dispatch();
 

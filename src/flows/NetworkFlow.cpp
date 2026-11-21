@@ -29,7 +29,7 @@ void NetworkFlow::start()
     });
 }
 
-void NetworkFlow::run() noexcept
+void NetworkFlow::run()
 {
     while (running_.load(std::memory_order_acquire))
     {

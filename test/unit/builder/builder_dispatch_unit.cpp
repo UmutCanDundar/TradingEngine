@@ -64,8 +64,7 @@ TEST(BuilderDispatchTest, MixedMessageTraffic)
                                         *login,
                                         *txPkt_pool,
                                         *builder_fix,
-                                        *order_manager,
-                                        *parser_fix        
+                                        *order_manager
     );
 
    

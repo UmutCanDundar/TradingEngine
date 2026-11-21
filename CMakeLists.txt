@@ -16,7 +16,7 @@ add_library(project_options INTERFACE)
 target_compile_options(project_options INTERFACE
     -Wall -Wextra -Wno-pedantic 
     $<$<CONFIG:Debug>:-O0 -g>
-    $<$<CONFIG:Release>:-O3 -DNDEBUG>
+    $<$<CONFIG:Release>:-O2 -DNDEBUG>
     $<$<CONFIG:RelWithDebInfo>:-O3 -g -DNDEBUG>
     -march=native
     -mtune=native

@@ -177,6 +177,7 @@ void Parser_FIX::resend_logic(uint32_t msg_seqnum, Sequence_FIX &seq_fix) noexce
       msg_1->msg_type = static_cast<uint8_t>(FIXTypes::ResendRequest);
       parser_to_fixbuilder_tx_.push(msg_1);
 
+      seq_fix.set_last_resend_ts(now_ts);
       seq_fix.increase_resend_counter();
    }
    else

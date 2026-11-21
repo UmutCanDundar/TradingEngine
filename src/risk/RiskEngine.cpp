@@ -161,7 +161,7 @@ bool RiskEngine::check_risk() noexcept
             continue;
         if(UNLIKELY(order->status == Status::CancelRequest)) 
         {
-            if(check_cancel_rate_limit(accRisk, symRisk, *order)) 
+            if(!check_cancel_rate_limit(accRisk, symRisk, *order)) 
             {
                 order->canModify.fetch_or(RISK_DONE, std::memory_order_relaxed);
                 risk_to_builder_.push(order);
@@ -178,9 +178,9 @@ bool RiskEngine::check_risk() noexcept
         {
             RejectReason |= check_price_tick_valid(order->price, *symmeta);
             RejectReason |= check_max_order_notional_value(order->price, order->quantity, symLim.max_order_notional_scaled);
-            RejectReason |= check_max_symbol_exposure_value(order->price, order->quantity, order->side, symRisk.pending_notional_scaled.load(std::memory_order_acquire), symLim.max_exposure_scaled);
+            RejectReason |= check_max_symbol_exposure_value(*order, symRisk.pending_notional_scaled.load(std::memory_order_acquire), symLim);
             RejectReason |= check_market_data_and_deviation(symRisk.best_bid.load(std::memory_order_acquire), symRisk.best_ask.load(std::memory_order_acquire), order->price, symLim.max_price_deviation);
-            RejectReason |= check_fat_finger(order->quantity, symLim.fat_finger_qty_threshold, order->price, symRisk.best_bid.load(std::memory_order_acquire), symRisk.best_ask.load(std::memory_order_acquire), symLim.fat_finger_ratio);
+            RejectReason |= check_fat_finger(*order, symRisk, symLim);
             if (RejectReason){risk_to_strategy_.push(get_reject_order_packet(order, RejectReason)); continue;}
         }
 
@@ -191,7 +191,16 @@ bool RiskEngine::check_risk() noexcept
         RejectReason |= check_max_open_orders_symbol(symRisk.open_orders_count.load(std::memory_order_acquire), symLim.max_open_orders);            
         RejectReason |= check_self_trade_order(*order, venue_index);
         RejectReason |= check_max_position_limit(symRisk.net_position.load(std::memory_order_acquire), order->quantity, order->side, symLim.max_position_scaled);
-        RejectReason |= check_account_risk(*order, accRisk, accLim, symRisk, order->price, order->quantity);
+
+        int64_t account_risk_price = order->price;
+        if (order->order_type == OrderType::Market)
+        {
+            account_risk_price = order->side == Side::Buy
+                ? symRisk.best_ask.load(std::memory_order_acquire)
+                : symRisk.best_bid.load(std::memory_order_acquire);
+        }
+
+        RejectReason |= check_account_risk(*order, accRisk, accLim, symRisk, account_risk_price, order->quantity);
         if (RejectReason){risk_to_strategy_.push(get_reject_order_packet(order, RejectReason)); continue;}
 
         
@@ -478,7 +487,11 @@ void RiskEngine::update_account_risk(AccountRisk &accRisk, const AccountLimit &a
 
     case Status::Partial:
     {
-        accRisk.balance.fetch_sub(nominal + fee, std::memory_order_release);
+        if (side_mult == 1)
+            accRisk.balance.fetch_sub(nominal + fee, std::memory_order_release);
+        else
+            accRisk.balance.fetch_add(nominal - fee, std::memory_order_release);
+
         accRisk.positional_exposure.fetch_add(nominal, std::memory_order_release);
         accRisk.used_margin.fetch_sub(nominal, std::memory_order_release);
         break;
@@ -486,7 +499,11 @@ void RiskEngine::update_account_risk(AccountRisk &accRisk, const AccountLimit &a
 
     case Status::Filled:
     {
-        accRisk.balance.fetch_sub(nominal + fee, std::memory_order_release);
+        if (side_mult == 1)
+            accRisk.balance.fetch_sub(nominal + fee, std::memory_order_release);
+        else
+            accRisk.balance.fetch_add(nominal - fee, std::memory_order_release);
+
         accRisk.positional_exposure.fetch_add(nominal, std::memory_order_release);
         accRisk.used_margin.fetch_sub(nominal, std::memory_order_release);
         accRisk.open_orders_count.fetch_sub(1, std::memory_order_release);

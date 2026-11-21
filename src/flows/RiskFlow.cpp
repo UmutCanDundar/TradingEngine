@@ -42,7 +42,7 @@ void RiskFlow::start()
    });
 }
 
-void RiskFlow::run_check() noexcept
+void RiskFlow::run_check()
 {
     while (running_.load(std::memory_order_acquire))
     {
@@ -51,7 +51,7 @@ void RiskFlow::run_check() noexcept
     }
 }
 
-void RiskFlow::run_update() noexcept
+void RiskFlow::run_update()
 {
     while (running_.load(std::memory_order_acquire))
     {

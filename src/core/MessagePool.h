@@ -7,16 +7,15 @@
 // - Groups multiple message-type pools using a tuple-based compile-time layout.
 //
 // THREAD SAFETY:
-// - Each PoolAndFreeList is intended for single-producer / single-consumer usage.
-// - Thread safety is guaranteed by boost::lockfree::spsc_queue semantics.
-//
+// - Each PoolAndFreeList is used by only parser-thread.
+// 
 // PERFORMANCE CHARACTERISTICS:
 // - Allocation-free acquire/release after initialization.
 // - Pointer-based handoff (T*) avoids copies and object moves.
 // - Designed for low-latency message passing between pipeline stages.
 //
 // DEVELOPER NOTES (PRE-PROFILING):
-// - POOL_CAPACITY is currently fixed at 512 for all message types.
+// - POOL_CAPACITY is currently fixed at 1024 for all message types.
 //   This may be over-provisioned for some message kinds and should be revisited
 //   after observing real traffic patterns (e.g., ITCH Add/Exec/Cancel ratios).
 // =============================================================================
@@ -32,7 +31,7 @@
 template <typename T>
 struct PoolAndFreeList
 {
-    static constexpr size_t POOL_CAPACITY = 512;
+    static constexpr size_t POOL_CAPACITY = 1024;
 
     std::array<T, POOL_CAPACITY> pool_;
     CustomQueue<T *, POOL_CAPACITY> free_list_;

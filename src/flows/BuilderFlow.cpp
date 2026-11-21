@@ -28,7 +28,7 @@ void BuilderFlow::start()
     });
 }
 
-void BuilderFlow::run() noexcept
+void BuilderFlow::run()
 {
     while (running_.load(std::memory_order_acquire))
     {

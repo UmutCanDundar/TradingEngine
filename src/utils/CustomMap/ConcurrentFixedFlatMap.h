@@ -26,6 +26,7 @@
 #include <functional>
 #include <type_traits>
 #include <bit>
+#include <array>
 
 template<
     HashableKey K,
@@ -130,7 +131,7 @@ public:
 
 
 private:
-    alignas(64) slot_type slots_[N]{};
+    alignas(64) std::array<slot_type, N>  slots_{};
     alignas(64) std::atomic<size_type> size_{0};
     [[no_unique_address]] Hash hash_fn_{};
     
@@ -163,7 +164,7 @@ public:
             {
                 slot.insert_slot(key, value);
                 size_.fetch_add(1, std::memory_order_release);
-                return { iterator(&slot, slots_, slots_ + N), true };
+                return { iterator(&slot, slots_.data(), slots_.data() + N), true };
             }
            
             probe_idx = (probe_idx + 1) & index_mask;
@@ -183,7 +184,7 @@ public:
             if (slot.is_valid()) 
             {
                 if (slot.key_ == key)
-                return iterator(slots_ + probe_idx, slots_, slots_ + N);
+                return iterator(slots_.data() + probe_idx, slots_.data(), slots_.data() + N);
             }
 
             probe_idx = (probe_idx + 1) & index_mask;
@@ -226,8 +227,8 @@ public:
     size_type size() const noexcept { return size_.load(std::memory_order_acquire); }
     bool empty() const noexcept { return size() == 0; }
     bool full() const noexcept { return size() >= max_load; }
-    iterator begin() noexcept { return iterator(slots_, slots_, slots_ + N, true); }
-    iterator end() noexcept { return iterator(slots_ + N, slots_, slots_ + N); }
+    iterator begin() noexcept { return iterator(slots_.data(), slots_.data(), slots_.data() + N, true); }
+    iterator end() noexcept { return iterator(slots_.data() + N, slots_.data(), slots_.data() + N); }
 };
 
 

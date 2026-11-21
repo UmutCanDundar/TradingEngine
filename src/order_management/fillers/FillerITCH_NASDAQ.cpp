@@ -41,7 +41,7 @@ void FillerITCH_NASDAQ::fill_itch_add(Order &order, const NASDAQ::ITCHAddOrderMe
     order.message_type = msg.message_type;
     order.protocol = Protocol::ITCH;
     order.venue = venue;
-    order.order_type = (order.price < 0) ? OrderType::Limit : OrderType::Market;
+    order.order_type = OrderType::Limit;
 }
 
 void FillerITCH_NASDAQ::fill_itch_add(Order &order, const NASDAQ::ITCHAddOrderMPIDMessage &msg, Venue venue) noexcept
@@ -72,7 +72,7 @@ void FillerITCH_NASDAQ::fill_itch_add(Order &order, const NASDAQ::ITCHAddOrderMP
     order.message_type = msg.message_type;
     order.protocol = Protocol::ITCH;
     order.venue = venue;
-    order.order_type = (order.price < 0) ? OrderType::Limit : OrderType::Market;
+    order.order_type = OrderType::Limit;
 }
 
 void FillerITCH_NASDAQ::fill_itch_cancel(Order &order, const NASDAQ::ITCHCancelMessage &msg) const noexcept
@@ -142,7 +142,7 @@ void FillerITCH_NASDAQ::fill_itch_replace(Order &order, const NASDAQ::ITCHReplac
     order.protocol = Protocol::ITCH;
     order.venue = venue;
     order.last_update_time = msg.timestamp;
-    order.order_type = (order.price < 0) ? OrderType::Limit : OrderType::Market;
+    order.order_type = OrderType::Limit;
 }
 
 void FillerITCH_NASDAQ::fill_itch_trade(Order &order, const NASDAQ::ITCHTradeMessage &msg, Venue venue) noexcept

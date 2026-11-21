@@ -55,6 +55,5 @@ public:
     void stop() noexcept;
 
 private:
-    void run() noexcept;
-
+    void run();
 };

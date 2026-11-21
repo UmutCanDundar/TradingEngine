@@ -93,11 +93,11 @@ int main()
     } 
 
     // ENGINE START
-    Logger::Init();
-
     configure_affinity(14);
     lock_memory();
 
+    Logger::Init();
+    
     std::unique_ptr<TradingEngine> engine;
 
     try

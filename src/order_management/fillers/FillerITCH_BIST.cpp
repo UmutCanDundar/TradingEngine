@@ -39,7 +39,7 @@ void FillerITCH_BIST::fill_itch_add(Order &order, const BIST::ITCHAddOrderMessag
     order.message_type = msg.message_type;
     order.protocol = Protocol::ITCH;
     order.venue = venue;
-    order.order_type = (order.price < 0) ? OrderType::Limit : OrderType::Market;
+    order.order_type = OrderType::Limit;
     order.cancelled_count = 0;
 }
 

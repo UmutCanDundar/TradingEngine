@@ -38,6 +38,7 @@
 #include <atomic>
 #include <thread>
 #include <cassert>
+#include <array>
 
 template<typename T, std::size_t N>
 requires (std::has_single_bit(N) && N >= 8 && std::is_pointer_v<T>)
@@ -53,7 +54,7 @@ private:
 
     alignas(64) size_type read_idx_{0};
     alignas(64) size_type write_idx_{0};
-    alignas(64) std::atomic<value_type> buffer_[N]{};
+    alignas(64) std::array<std::atomic<value_type>, N> buffer_{};
 
 public:
     CustomSpscQueue() noexcept = default;
@@ -62,7 +63,6 @@ public:
 
     bool push(value_type elem) noexcept // only producer
     {
-        check_producer();
         assert(elem != nullptr);
 
         auto& slot = buffer_[remap(write_idx_)];
@@ -78,7 +78,6 @@ public:
 
     bool pop(value_type& out) noexcept // only consumer
     {
-        check_consumer();
 
         auto& slot = buffer_[remap(read_idx_)];
         value_type elem = slot.load(std::memory_order_acquire);
@@ -93,15 +92,18 @@ public:
         return true;
     }
 
+    value_type front() const noexcept // only consumer
+    {
+        return buffer_[remap(read_idx_)].load(std::memory_order_relaxed);
+    }
+
     bool empty() const noexcept // only consumer
     {
-        check_consumer();
         return buffer_[remap(read_idx_)].load(std::memory_order_relaxed) == nullptr;
     }
 
     bool full() const noexcept // only producer
     {
-        check_producer();
         return buffer_[remap(write_idx_)].load(std::memory_order_relaxed) != nullptr;
     }
 
@@ -111,11 +113,6 @@ public:
             slot.store(nullptr, std::memory_order_relaxed);
         write_idx_ = 0;
         read_idx_ = 0;
-
-        #ifndef NDEBUG
-        producer_id_ = std::thread::id{};
-        consumer_id_ = std::thread::id{};
-        #endif
     }
 
 private:
@@ -125,25 +122,7 @@ private:
         return ((idx & 7) << H_BITS) | (idx >> L_BITS);
     }
 
-#ifndef NDEBUG
-    mutable std::thread::id producer_id_{}, consumer_id_{};
 
-    void check_producer() const noexcept
-    {
-        auto id = std::this_thread::get_id();
-        if (producer_id_ == std::thread::id{}) producer_id_ = id;
-        assert(producer_id_ == id && "push/full called not from producer thread");
-    }
-    void check_consumer() const noexcept
-    {
-        auto id = std::this_thread::get_id();
-        if (consumer_id_ == std::thread::id{}) consumer_id_ = id;
-        assert(consumer_id_ == id && "pop/empty called not from consumer thread");
-    }
-#else
-    void check_producer() const noexcept {}
-    void check_consumer() const noexcept {}
-#endif
 };
 
 

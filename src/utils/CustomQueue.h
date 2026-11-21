@@ -21,11 +21,12 @@
 #include <cstddef>
 #include <type_traits>
 #include <bit>
+#include <utility>
 
 template <typename T, size_t N> requires (std::is_pointer_v<T> && std::has_single_bit(N)) 
 class CustomQueue
 {
-    T buffer_[N];
+    std::array<T, N> buffer_;
     size_t head_ = 0;
     size_t tail_ = 0;
 
@@ -67,10 +68,9 @@ public:
     T back() const noexcept
     {
         if (head_ == tail_)
-            return nullptr; 
+            return nullptr;
 
-        size_t back = (head_ == 0) ? head_ : (tail_ - 1);
-        return buffer_[back];
+        return buffer_[(tail_ + N - 1) & (N - 1)];
     }
 
     T front() const noexcept

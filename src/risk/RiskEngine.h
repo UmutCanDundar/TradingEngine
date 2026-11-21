@@ -312,6 +312,24 @@ public: /// Debugging and monitoring fields. Will be removed after profiling and
     Limits &limits_;
     OrderManager &ord_mngr_;
 
+    struct CheckMetrics
+    {
+        // account
+        int64_t balance;
+        int64_t current_exposure;
+        int64_t used_margin;
+        int64_t total_unrealized_pnl;
+        int64_t daily_realized_pnl;
+        // symbol
+        int64_t avg_entry_price;
+        int64_t best_bid;
+        // order
+        int64_t  price;
+        int64_t  notional;
+        uint32_t qty;
+        Side side;
+    };
+
 public:
     RiskEngine(spscOrderQueue_t &store_to_risk, spscOrderQueue_t &strategy_to_risk, spscRejectOrderQueue_t &risk_to_strategy, spscOrderQueue_t &risk_to_builder, HashTables &hashtables, MarketBook &marketbook, Limits &limits, OrderManager &ord_mngr);
 
@@ -391,11 +409,11 @@ private:
         return 0;
     }
 
-    RiskFlags_t check_max_symbol_exposure_value(int64_t price, uint32_t qty, Side side, int64_t pending_notional_scaled, int64_t max_exposure_scaled) const noexcept
+    RiskFlags_t check_max_symbol_exposure_value(const Order &order, int64_t pending_notional_scaled, const SymbolLimit &sym_limit) const noexcept
     {
-        const int8_t side_mult = (side == Side::Buy) ? 1 : -1;
-        int64_t notional = price * qty * side_mult;
-        if (UNLIKELY(pending_notional_scaled + notional > max_exposure_scaled))
+        const int8_t side_mult = (order.side == Side::Buy) ? 1 : -1;
+        const int64_t notional = order.price * static_cast<int64_t>(order.quantity) * side_mult;
+        if (UNLIKELY(pending_notional_scaled + notional > sym_limit.max_exposure_scaled))
             return to_underlying(RiskRejectReason::MaxSymbolExposureLimitExceeded);
         return 0;
     }
@@ -425,44 +443,53 @@ private:
         return 0; 
     }
 
-    RiskFlags_t check_fat_finger(uint32_t qty, uint32_t fat_finger_qty_threshold, int64_t price, int64_t best_bid_scaled, int64_t best_ask_scaled, int64_t fat_finger_ratio_scaled) const noexcept
+    RiskFlags_t check_fat_finger(const Order &order, const SymbolRisk &sym_risk, const SymbolLimit &sym_limit) const noexcept
     {
-        int64_t mid = (best_bid_scaled + best_ask_scaled) / 2;
+        const int64_t best_bid = sym_risk.best_bid.load(std::memory_order_acquire);
+        const int64_t best_ask = sym_risk.best_ask.load(std::memory_order_acquire);
+        const int64_t mid = (best_bid + best_ask) / 2;
 
         if (LIKELY(mid > 0))
         {
-            int64_t ratio = (price * 1000) / mid;
+            const int64_t ratio = (order.price * 1000) / mid;
 
-            if (UNLIKELY(qty >= fat_finger_qty_threshold && ratio > fat_finger_ratio_scaled))
+            if (UNLIKELY(order.quantity >= sym_limit.fat_finger_qty_threshold
+                      && ratio > sym_limit.fat_finger_ratio))
                 return to_underlying(RiskRejectReason::FatFingerCheckFailed);
         }
-        
+
         return 0;
     }
 
     RiskFlags_t check_account_risk(const Order &order, const AccountRisk &accRisk, const AccountLimit &accLim, SymbolRisk &symRisk, int64_t price, uint32_t qty) const noexcept
     {
+        const CheckMetrics cm = [&] {
+            return CheckMetrics{
+                .balance              = accRisk.balance.load(std::memory_order_acquire),
+                .current_exposure     = accRisk.current_exposure.load(std::memory_order_acquire),
+                .used_margin          = accRisk.used_margin.load(std::memory_order_acquire),
+                .total_unrealized_pnl = accRisk.total_unrealized_pnl.load(std::memory_order_acquire),
+                .daily_realized_pnl   = accRisk.daily_realized_pnl.load(std::memory_order_acquire),
+                .avg_entry_price      = symRisk.avg_entry_price.load(std::memory_order_acquire),
+                .best_bid             = symRisk.best_bid.load(std::memory_order_acquire),
+                .price                = price,
+                .notional             = price * static_cast<int64_t>(qty),
+                .qty                  = qty,
+                .side                 = order.side
+            };
+        }();
         RiskFlags_t reason = 0;
 
-        const int64_t balance              = accRisk.balance.load(std::memory_order_acquire);
-        const int64_t current_exposure     = accRisk.current_exposure.load(std::memory_order_acquire);
-        const int64_t used_margin          = accRisk.used_margin.load(std::memory_order_acquire);
-        const int64_t total_unrealized_pnl = accRisk.total_unrealized_pnl.load(std::memory_order_acquire);
-        const int64_t daily_realized_pnl   = accRisk.daily_realized_pnl.load(std::memory_order_acquire);
-        const int64_t avg                  = symRisk.avg_entry_price.load(std::memory_order_acquire);
-        const int64_t best_bid             = symRisk.best_bid.load(std::memory_order_acquire);
-        const int64_t estimated_notional   = price * static_cast<int64_t>(qty);
-
         reason |= check_acc_status(accRisk.status.load(std::memory_order_acquire));
-        reason |= check_max_leverage(balance, current_exposure, estimated_notional, accLim.max_leverage);
-        reason |= check_max_drawdown(daily_realized_pnl, avg, price, qty, order.side, accLim.max_daily_loss);
-        reason |= check_unrealized_loss(total_unrealized_pnl, best_bid, avg, price, qty, order.side, accLim.max_unrealized_loss);
+        reason |= check_max_leverage(cm, accLim.max_leverage);
+        reason |= check_max_drawdown(cm, accLim.max_daily_loss);
+        reason |= check_unrealized_loss(cm, accLim.max_unrealized_loss);
 
-        if (order.price > 0 && order.order_type == OrderType::Limit)
+        if (price > 0)
         {
-            reason |= check_free_margin(balance, total_unrealized_pnl, estimated_notional, used_margin);
-            reason |= check_balance(balance, estimated_notional);
-            reason |= check_max_notional(current_exposure, estimated_notional, accLim.max_notional);
+            reason |= check_free_margin(cm);
+            reason |= check_balance(cm);
+            reason |= check_max_notional(cm, accLim.max_notional);
         }
 
         return reason;
@@ -480,31 +507,31 @@ private:
         return 0;
     }
 
-    RiskFlags_t check_free_margin(int64_t balance, int64_t total_unrealized_pnl, int64_t estimated_notional, int64_t used_margin) const noexcept
+    RiskFlags_t check_free_margin(const CheckMetrics &cm) const noexcept
     {
-        const int64_t equity = balance + total_unrealized_pnl;
-        const int64_t free_margin = equity - used_margin;
+        const int64_t equity = cm.balance + cm.total_unrealized_pnl;
+        const int64_t free_margin = equity - cm.used_margin;
 
-        if (UNLIKELY(free_margin < estimated_notional))
+        if (UNLIKELY(free_margin < cm.notional))
             return to_underlying(RiskRejectReason::FreeMarginInsufficient);
         
         return 0;
     }
 
-    RiskFlags_t check_balance(int64_t balance, int64_t estimated_notional) const noexcept
+    RiskFlags_t check_balance(const CheckMetrics &cm) const noexcept
     {
-        if (UNLIKELY(balance < estimated_notional))
+        if (UNLIKELY(cm.balance < cm.notional))
             return to_underlying(RiskRejectReason::AccountBalanceInsufficient);
         
         return 0;
     }
 
-    RiskFlags_t check_max_leverage(int64_t balance, int64_t current_exposure, int64_t estimated_notional, int64_t max_leverage) const noexcept
+    RiskFlags_t check_max_leverage(const CheckMetrics &cm, int64_t max_leverage) const noexcept
     {
-        if (UNLIKELY(balance <= 0))
+        if (UNLIKELY(cm.balance <= 0))
             return to_underlying(RiskRejectReason::MaxLeverageExceeded);
 
-        const int64_t projected_leverage = (current_exposure + estimated_notional) * 10000 / balance;
+        const int64_t projected_leverage = (cm.current_exposure + cm.notional) * 10000 / cm.balance;
 
         if (UNLIKELY(projected_leverage > max_leverage))
             return to_underlying(RiskRejectReason::MaxLeverageExceeded);
@@ -512,17 +539,17 @@ private:
         return 0;
     }
 
-    RiskFlags_t check_max_notional(int64_t current_exposure, int64_t estimated_notional, int64_t max_notional) const noexcept
+    RiskFlags_t check_max_notional(const CheckMetrics &cm, int64_t max_notional) const noexcept
     {
-        if (UNLIKELY((current_exposure + estimated_notional) > max_notional))
+        if (UNLIKELY((cm.current_exposure + cm.notional) > max_notional))
             return to_underlying(RiskRejectReason::MaxNotionalLimitExceeded);
         return 0;
     }
 
-    RiskFlags_t check_max_drawdown(int64_t daily_realized_pnl, int64_t avg, int64_t price, uint32_t qty, Side side, int64_t max_daily_loss) const noexcept
+    RiskFlags_t check_max_drawdown(const CheckMetrics &cm, int64_t max_daily_loss) const noexcept
     {
-        const int64_t projected_realized = daily_realized_pnl + (side == Side::Sell 
-            ? (price - avg) * static_cast<int64_t>(qty) 
+        const int64_t projected_realized = cm.daily_realized_pnl + (cm.side == Side::Sell
+            ? (cm.price - cm.avg_entry_price) * static_cast<int64_t>(cm.qty)
             : 0);
 
         if (UNLIKELY(projected_realized < -max_daily_loss))
@@ -531,11 +558,11 @@ private:
         return 0;
     }
 
-    RiskFlags_t check_unrealized_loss(int64_t total_unrealized_pnl, int64_t best_bid, int64_t avg, int64_t price, uint32_t qty, Side side, int64_t max_unrealized_loss) const noexcept
+    RiskFlags_t check_unrealized_loss(const CheckMetrics &cm, int64_t max_unrealized_loss) const noexcept
     {
-        const int64_t projected_unrealized = (side == Side::Buy)
-            ? total_unrealized_pnl + (best_bid - price) * static_cast<int64_t>(qty)
-            : total_unrealized_pnl - (best_bid - avg) * static_cast<int64_t>(qty);
+        const int64_t projected_unrealized = (cm.side == Side::Buy)
+            ? cm.total_unrealized_pnl + (cm.best_bid - cm.price) * static_cast<int64_t>(cm.qty)
+            : cm.total_unrealized_pnl - (cm.best_bid - cm.avg_entry_price) * static_cast<int64_t>(cm.qty);
 
         if (UNLIKELY(projected_unrealized < -max_unrealized_loss))
             return to_underlying(RiskRejectReason::UnrealizedLossLimitExceeded);

@@ -299,8 +299,7 @@ TEST(NetworkIOTest, NetworkIOTestAll)
                                         *login,
                                         *txPkt_pool,
                                         *builder_fix,
-                                        *order_manager,
-                                        *parser_fix        
+                                        *order_manager
     );
 
     std::mutex packet_mutex;

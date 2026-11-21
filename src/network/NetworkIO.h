@@ -46,9 +46,11 @@ class CustomQueue;
 struct SocketState
 {
   TxPacket* active_pkt = nullptr;
+  RxPacket* spare_rx_pkt = nullptr;
   uint64_t epoll_data = 0;
   bool is_EPOLLOUT_set = false;
   bool connection_pending = false;
+  bool spare_exist = false;
 
   SocketState() noexcept = default;
   SocketState(uint64_t epoll_data) noexcept : epoll_data(epoll_data) {}
@@ -69,7 +71,7 @@ public: /// Debugging and monitoring fields. Will be removed after profiling and
   using PendingIN = std::array<CustomQueue<TxPacket *, PENDING_CAPACITY>, MAX_SESSIONS>;
   using PendingOUT = std::array<CustomQueue<RxPacket *, PENDING_CAPACITY>, MAX_SESSIONS>; 
   using PacketPool = std::array<RxPacket, PACKET_POOL_CAPACITY>;
-  using PartialPacketPool = std::array<RxPacket*, PARTIAL_PACKET_POOL_CAPACITY>;
+  using PartialPacketPool = std::array<RxPacket, PARTIAL_PACKET_POOL_CAPACITY>;
   size_t next_partialpkt = 0;
   
   spscRxPacketQueue_t& receiver_to_parser_;
@@ -100,10 +102,31 @@ public:
   
   void releasePacket(RxPacket *pkt) noexcept
   {
+    pkt->len = 0;
     pkt->msg_count = 0;
+    pkt->last_pkt_remaining_len = 0;
+    pkt->partial = false;
+    pkt->is_len_received = true;
+    pkt->release_this_pkt = true;
+    pkt->consumed = false;
+
     free_pkt_list_.push(pkt);
   }
 
+  void keepPacketAsSpare(RxPacket *pkt, SocketState& state) noexcept
+  {
+    pkt->len = 0;
+    pkt->msg_count = 0;
+    pkt->last_pkt_remaining_len = 0;
+    pkt->partial = false;
+    pkt->is_len_received = true;
+    pkt->release_this_pkt = true;
+    pkt->consumed = false;
+
+    state.spare_rx_pkt = pkt;
+    state.spare_exist = true;
+  }
+  
   private:
   public: /// Debugging and monitoring fields. Will be removed after profiling and debugging.
     //COLD 

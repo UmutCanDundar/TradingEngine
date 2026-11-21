@@ -4,7 +4,6 @@
 // PURPOSE:
 // - Maintains aggregated market depth (best bid / best ask) per symbol.
 // - Updates price-level quantities based on incoming order lifecycle events.
-// - Serves as the authoritative in-memory order book representation.
 //
 // THREAD SAFETY:
 // - Single-writer model assumed (market data processing thread).
@@ -43,9 +42,9 @@
 
 using common_function::to_underlying;
 
-struct SymbolBook
+struct alignas(64) SymbolBook
 {
-    static constexpr size_t MAX_ORDER_PRICE_SIZE = 512;
+    
     std::array<absl::btree_map<int64_t, uint32_t>, 2> bid_ask_trees_;
     std::atomic<int64_t> best_bid{0};
     std::atomic<int64_t> best_ask{0};

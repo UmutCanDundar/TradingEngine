@@ -1,11 +1,14 @@
 #include "Logger.h"
+#include "config_utils.h"
+
+#include <thread>
 
 void Logger::Init(const std::filesystem::path& filename)
 {
    if (instance_ != nullptr)
       return;
 
-   spdlog::init_thread_pool(8192, 1); // Queue: 8192, 1 background thread
+   spdlog::init_thread_pool(8192, 1, []() { configure_affinity(15); });
 
    auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(filename.string(), false);
 

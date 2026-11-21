@@ -22,11 +22,6 @@
 // - Switch-case layout ensures that the most frequent packet type ('S') is first, reducing
 //   misprediction penalty.
 //
-// DEVELOPER NOTES (PRE-PROFILING):
-// - Memory footprint: ~4.36 KB per SoupBinTcp instance. Currently part of the main TradingEngine object;
-//   lifetime is long-lived. Even if stack usage is small (~4 KB), heap allocation is preferred
-//   to accommodate future architectural changes where this class might be separated into a dedicated 
-//   pipeline while maintaining long-lived lifetime semantics.
 // =========================================================================================================
 
 #pragma once
@@ -77,7 +72,6 @@ public:
     }
 
 private:
-    __attribute__((always_inline)) 
     SBTAction handleSequencedData(size_t sess_index) noexcept
     {
         auto &seq_sbt = sess_mngr_.getSessionState(sess_index)->sbt;
@@ -85,19 +79,16 @@ private:
         return SBTAction::ToParser;
     }
     
-    __attribute__((always_inline)) 
     SBTAction handleHeartbeat() const noexcept
     { 
         return SBTAction::Ignore; 
     }
 
-    __attribute__((always_inline)) 
     SBTAction handleEndOfSession() const noexcept
     { 
         return SBTAction::Reconnect; 
     }
 
-    __attribute__((always_inline)) 
     SBTAction handleLoginAccepted(const char *LoginAcceptedPacket, size_t sess_index) noexcept
     {
         auto* state = sess_mngr_.getSessionState(sess_index);
@@ -108,7 +99,6 @@ private:
         return SBTAction::NotToParser;
     }
     
-    __attribute__((always_inline))
     SBTAction handleLoginRejected(const char *LoginRejectedPacket) const noexcept
     {
         if (LoginRejectedPacket[3] == 'S') // Session not available
@@ -117,13 +107,11 @@ private:
             return SBTAction::Disconnect;
     }
     
-    __attribute__((always_inline)) 
     SBTAction handleUnSequencedData() const noexcept
     { 
         return SBTAction::NotToParser; 
     }
     
-    __attribute__((always_inline)) 
     SBTAction handleDebug() const noexcept
     { 
         return SBTAction::Ignore; 

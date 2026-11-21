@@ -18,4 +18,3 @@ namespace common_function
     }
 }
 
-std::exception_ptr eptr{};

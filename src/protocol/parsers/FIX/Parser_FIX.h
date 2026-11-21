@@ -96,15 +96,16 @@ private:
     static constexpr size_t FIX_POOL_CAPACITY = 1024;
 
     using FIXMessagePool_t = std::array<FIXMessage, FIX_POOL_CAPACITY>;
-    using spscFIXQueue_t = boost::lockfree::spsc_queue<FIXMessage *, boost::lockfree::capacity<FIX_POOL_CAPACITY>>;
+    // using spscFIXQueue_t = boost::lockfree::spsc_queue<FIXMessage *, boost::lockfree::capacity<FIX_POOL_CAPACITY>>;
+    using spscFIXQueue_t = CustomSpscQueue<FIXMessage *, FIX_POOL_CAPACITY>;
 
     using FIXSesMessagePool_t = std::array<FIXSessionMessage, FIX_POOL_CAPACITY>;
-    using spscFIXSesQueue_t = boost::lockfree::spsc_queue<FIXSessionMessage *, boost::lockfree::capacity<FIX_POOL_CAPACITY>>;
+    // using spscFIXSesQueue_t = boost::lockfree::spsc_queue<FIXSessionMessage *, boost::lockfree::capacity<FIX_POOL_CAPACITY>>;
+    using spscFIXSesQueue_t = CustomSpscQueue<FIXSessionMessage *, FIX_POOL_CAPACITY>;
     
     using PartialFIXBufferPool_t = std::array<PartialFIXBuffer, FIX_POOL_CAPACITY>;
 
     using FIXPendingMap_t = absl::btree_map<uint32_t, std::variant<FIXMessage *, FIXSessionMessage *>>;
-    // std::map<uint32_t, std::variant<FIXMessage *, FIXSessionMessage *>> pending_to_store_map_; // it is used to see std::map vs absl::btree_map 
     FIXPendingMap_t pending_to_store_map_;
     spscFIXQueue_t free_fixMsg_list_;
     spscFIXSesQueue_t free_fixSesMsg_list_;
@@ -305,9 +306,17 @@ public:
     {
         using type_t = std::conditional_t<std::is_same_v<T, FIXMessage>, FIXMessage*, FIXSessionMessage*>;
 
-        pending_to_store_map_.emplace(
+        auto [it, inserted] = pending_to_store_map_.try_emplace(
             msg->seqnum,
             std::variant<FIXMessage *, FIXSessionMessage *>{std::in_place_type<type_t>, msg});
+
+        if (UNLIKELY(!inserted))
+        {
+            if constexpr (std::is_same_v<T, FIXMessage>)
+                releaseFIX(static_cast<FIXMessage *>(msg));
+            else
+                releaseFIX(static_cast<FIXSessionMessage *>(msg));
+        }
     }
 
     std::variant<FIXMessage*, FIXSessionMessage*>* find_in_pending(uint32_t expected) noexcept

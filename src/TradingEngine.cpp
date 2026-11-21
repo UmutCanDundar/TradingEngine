@@ -65,8 +65,7 @@ TradingEngine::TradingEngine()
           login_,
           txPkt_pool_,
           builder_fix_, 
-          ord_mngr_,
-          parser_fix_),
+          ord_mngr_),
 
       // ----- FLOWS -----
       network_flow_(network_io_),

@@ -93,8 +93,7 @@ public:
                                             *login,
                                             *txPkt_pool,
                                             *builder_fix,
-                                            *order_manager,
-                                            *parser_fix        
+                                            *order_manager
         );
         
         sess_index = sess_mngr->getSessionIndex(Venue::BIST, Protocol::FIX);

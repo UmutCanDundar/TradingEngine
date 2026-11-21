@@ -193,7 +193,20 @@ void NetworkIO::closeSocket(uint8_t index) noexcept
    epoll_ctl(epoll_fd_, EPOLL_CTL_DEL, sock, nullptr);
    ::close(sock);
    sess_mngr_.ResetState(index);
-   socket_states_[index] = {};     
+   
+   auto& state = socket_states_[index];
+   if(state.spare_exist) 
+   {
+      auto* spare_rx = state.spare_rx_pkt;
+      state = {};
+      state.spare_rx_pkt = spare_rx;
+      state.spare_exist = true;
+   }
+   else
+   {
+      state = {};
+   }
+      
    pending_write_[index].clear();
    socks_[index] = -1;
 }
@@ -461,7 +474,9 @@ void NetworkIO::recv_send()
                }
               
                RxPacket *rxPkt = nullptr;
-               if (!free_pkt_list_.pop(rxPkt))
+               if(states.spare_exist) 
+                  rxPkt = states.spare_rx_pkt;
+               else if(!free_pkt_list_.pop(rxPkt))
                   break;
 
                ssize_t len = 0;    
@@ -484,31 +499,47 @@ void NetworkIO::recv_send()
                {
                   if (errno == EAGAIN || errno == EWOULDBLOCK)
                   {
-                     releasePacket(rxPkt);
+                     keepPacketAsSpare(rxPkt, states);
                      break;
                   }
                   else if (errno == EINTR)
                   {
+                     keepPacketAsSpare(rxPkt, states);
                      continue;
                   }
                   else
                   {
+                     keepPacketAsSpare(rxPkt, states);
                      closeSocket(index);
                      break;
                   }
                }
                else if (len == 0)
                {
+                  keepPacketAsSpare(rxPkt, states);
                   closeSocket(index);
                   break;
                }
                else
                {
+                  states.spare_rx_pkt = nullptr;
+                  states.spare_exist = false;
+
                   bool try_push = true;
                   if (rxPkt->protocol == Protocol::OUCH)
                      try_push = SBTPacketHandler(rxPkt, len, pend_read, index);
 
-                  if (try_push && !receiver_to_parser_.push(rxPkt))
+                  if(!try_push) 
+                  { 
+                     keepPacketAsSpare(rxPkt, states);  
+                     
+                     if (socks_[index] == -1)
+                        break;
+                     
+                     continue; 
+                  }
+
+                  if (!receiver_to_parser_.push(rxPkt))
                   {
                      pend_read.push(rxPkt);
                      
@@ -516,7 +547,6 @@ void NetworkIO::recv_send()
                        pend_read.swap_last_two();
                   }
                }
-               break;
             }
          }
       }
@@ -663,7 +693,7 @@ bool NetworkIO::SBTPacketHandler(RxPacket *rxPkt, size_t recv_len, CustomQueue<R
 
          if(!free_pkt_list_.pop(rxPkt_partial)) 
          {
-            rxPkt_partial = partial_packet_pool_[next_partialpkt++ & (PARTIAL_PACKET_POOL_CAPACITY - 1)];
+            rxPkt_partial = &partial_packet_pool_[next_partialpkt++ & (PARTIAL_PACKET_POOL_CAPACITY - 1)];
             rxPkt_partial->release_this_pkt = false;
          }
 

@@ -13,10 +13,9 @@
 using common_function::to_underlying;
 
 Builder_Dispatch::Builder_Dispatch(spscTxPacketQueue_t &builder_to_sender, spscOrderQueue_t &risk_to_builder, spscFIXRxSessionQueue_t &parser_to_fixbuilder_rx, spscFIXTxSessionQueue_t &parser_to_fixbuilder_tx,
-                                   SessionManager &sess_mngr, SoupBinTcp &sbt, LoginController &login, TxPacketPoolManager &txPkt_pool, Builder_FIX &fixBuilder, OrderManager &ord_mngr, Parser_FIX &fixParser) noexcept
+                                   SessionManager &sess_mngr, SoupBinTcp &sbt, LoginController &login, TxPacketPoolManager &txPkt_pool, Builder_FIX &fixBuilder, OrderManager &ord_mngr) noexcept
                                    : builder_to_sender_(builder_to_sender), risk_to_builder_(risk_to_builder), parser_to_fixbuilder_rx_(parser_to_fixbuilder_rx), 
-                                   parser_to_fixbuilder_tx_(parser_to_fixbuilder_tx), sess_mngr_(sess_mngr), sbt_(sbt), login_(login), txPkt_pool_(txPkt_pool), fixBuilder_(fixBuilder), ord_mngr_(ord_mngr),
-                                   fixParser_(fixParser)
+                                   parser_to_fixbuilder_tx_(parser_to_fixbuilder_tx), sess_mngr_(sess_mngr), sbt_(sbt), login_(login), txPkt_pool_(txPkt_pool), fixBuilder_(fixBuilder), ord_mngr_(ord_mngr)
 {}
 
 std::array<std::array<Builder_Dispatch::BuilderFunc, VENUE_COUNT>, PROTOCOL_COUNT> Builder_Dispatch::makeBuilderLookUpTable() noexcept
@@ -36,8 +35,25 @@ bool Builder_Dispatch::dispatch()
 {
    Order* order{nullptr};
 
-   if(!risk_to_builder_.pop(order))
-      return false;
+   bool has_order = risk_to_builder_.pop(order);
+   bool handled = false;
+
+   FIXSessionMessage *fixSesMsg{nullptr};
+   uint8_t session_index = sess_mngr_.getSessionIndex(Venue::BIST, Protocol::FIX);
+
+   while (parser_to_fixbuilder_rx_.pop(fixSesMsg))
+   {
+      handled = true;
+      buildFIX_ses_out(*fixSesMsg, session_index);
+   }
+      
+   while (parser_to_fixbuilder_tx_.pop(fixSesMsg))
+   {
+      handled = true;
+      buildFIX_ses_in(*fixSesMsg, session_index);
+   }
+
+   if(!has_order) return handled;
 
    std::invoke(builder_table_[to_underlying(order->protocol)][to_underlying(order->venue)], this, order);
 
@@ -49,15 +65,8 @@ bool Builder_Dispatch::dispatch()
 
 void Builder_Dispatch::buildFIX(Order *order) noexcept
 {
-   FIXSessionMessage *fixSesMsg{nullptr};
    uint8_t session_index = sess_mngr_.getSessionIndex(Venue::BIST, Protocol::FIX);
-
-   while (parser_to_fixbuilder_rx_.pop(fixSesMsg))
-      buildFIX_ses_out(*fixSesMsg, session_index);
-
-   while (parser_to_fixbuilder_tx_.pop(fixSesMsg))
-      buildFIX_ses_in(*fixSesMsg, session_index);
-
+ 
    buildFIX_app(order, session_index);
    order->canModify.fetch_or(BUILDER_DONE, std::memory_order_release);
 }
@@ -106,18 +115,15 @@ void Builder_Dispatch::buildFIX_ses_in(FIXSessionMessage &fixSesMsg, uint8_t ses
       TxPacket *txPkt = txPkt_pool_.get_txPkt();
       txPkt->fillPacket(buffer->data, buffer->len, session_index, true);
       builder_to_sender_.push(txPkt);
-      fixParser_.releaseFIX(&fixSesMsg);
       return;
    }
    default:
-      fixParser_.releaseFIX(&fixSesMsg);
       return;
    }
 
    TxPacket *txPkt = txPkt_pool_.get_txPkt();
    txPkt->fillPacket(buffer->data, buffer->len, session_index);
    builder_to_sender_.push(txPkt);
-   fixParser_.releaseFIX(&fixSesMsg);
 }
 
 void Builder_Dispatch::buildFIX_ses_out(FIXSessionMessage &fixSesMsg, uint8_t session_index) 
@@ -132,16 +138,28 @@ void Builder_Dispatch::buildFIX_ses_out(FIXSessionMessage &fixSesMsg, uint8_t se
 
    case FIXTypes::ResendRequest:
    {
+      auto& seq_fix = sess_mngr_.getSessionState(session_index)->fix;
       auto begin = fixSesMsg.begin_seqnum;
       auto end = fixSesMsg.end_seqnum;
-      for (auto i = begin; i <= end; i++)
+
+      const uint32_t next_seqnum = seq_fix.get_next_seq();
+      const uint32_t max_end = next_seqnum > 1 ? next_seqnum - 1 : 0;
+
+      if (begin == 0)
+         begin = 1;
+      if (end == 0 || end > max_end)
+         end = max_end;
+      if (begin > end)
+         return;
+
+      for (uint32_t i = begin; i <= end; ++i)
       {
-         auto *buffer = fixBuilder_.build_resend(sess_mngr_.getSessionState(session_index)->fix.get_buffer(i), session_index);
+         auto *buffer = fixBuilder_.build_resend(seq_fix.get_buffer(i), session_index);
          TxPacket *txPkt = txPkt_pool_.get_txPkt();
          txPkt->fillPacket(buffer->data, buffer->len, session_index);
          builder_to_sender_.push(txPkt);
       }
-      fixParser_.releaseFIX(&fixSesMsg);
+
       return;
    }
    case FIXTypes::Reject:
@@ -166,28 +184,24 @@ void Builder_Dispatch::buildFIX_ses_out(FIXSessionMessage &fixSesMsg, uint8_t se
          TxPacket *txPkt = txPkt_pool_.get_txPkt();
          txPkt->fillPacket(buffer->data, buffer->len, session_index, true);
          builder_to_sender_.push(txPkt);
-         fixParser_.releaseFIX(&fixSesMsg);
          return;
       }
       else
       {
          LOG_ERROR("Login failed after {} attempts for session {}",
                    ALLOWED_LOGIN_ATTEMPT, session_index);
-         fixParser_.releaseFIX(&fixSesMsg);
          return;
       }
 
       break;
    }
    default:
-      fixParser_.releaseFIX(&fixSesMsg);
       return;
    }
 
    TxPacket *txPkt = txPkt_pool_.get_txPkt();
    txPkt->fillPacket(buffer->data, buffer->len, session_index);
    builder_to_sender_.push(txPkt);
-   fixParser_.releaseFIX(&fixSesMsg);
 }
 
 void Builder_Dispatch::buildFIX_app(Order *order, uint8_t session_index) noexcept

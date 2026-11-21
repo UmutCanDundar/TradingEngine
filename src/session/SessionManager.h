@@ -309,16 +309,16 @@ inline constexpr uint8_t ACC_COUNT = 1; // Only one account per session(protocol
 class SessionManager
 {
 private:
-    const std::array<SessionContext, MAX_SESSIONS> session_contexts_;
-    std::array<SessionState, MAX_SESSIONS> session_states_;
-    const std::array<SessionAuth, MAX_TCP_SESSIONS> session_auths_;
-
     std::array<
         std::array<
             std::array<size_t, ACC_COUNT>, // Only one sessiontype per session for now: SessionType::Order
             PROTOCOL_COUNT>,
         VENUE_COUNT>
-        session_lookup_; // Maps (venue, protocol, account) to session index
+        session_lookup_{}; // Maps (venue, protocol, account) to session index
+
+    const std::array<SessionContext, MAX_SESSIONS> session_contexts_;
+    std::array<SessionState, MAX_SESSIONS> session_states_;
+    const std::array<SessionAuth, MAX_TCP_SESSIONS> session_auths_;
 
 public:
 

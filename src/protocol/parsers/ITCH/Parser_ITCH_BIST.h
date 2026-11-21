@@ -56,6 +56,7 @@
 #include "ITCHTypes_BIST.h"
 #include "MessagePool.h"
 #include "NetworkPackets.h"
+#include "common.h"
 
 #include <cstddef>
 #include <array>
@@ -97,22 +98,25 @@ public:
     {
         BIST::ITCHMessage ITCHmsg;
         size_t index = BIST::itchMessageIndex(*data);
-        if (index != 99)
-            MessageHandlers[index](*this, data, ITCHmsg);
+        MessageHandlers[index](*this, data, ITCHmsg);
         return ITCHmsg;
     }
 
-    void ItchPacketHandler(RxPacket *pkt) const noexcept 
+    bool ItchPacketHandler(RxPacket *pkt) const noexcept 
     {
         size_t offset = 0;
         auto* data = pkt->data.data();
 
         while(offset < pkt->len)
         {
-            size_t msg_size = BIST::ITCHSizeOfs[BIST::itchMessageIndex(*(data+offset))];
+            size_t index = BIST::itchMessageIndex(*(data+offset));
+            if(UNLIKELY(index == 99)) return false;
+            size_t msg_size = BIST::ITCHSizeOfs[index];
             pkt->offsets[pkt->msg_count++] = offset;
             offset += msg_size;
         }
+
+        return true;
     }
 };
 

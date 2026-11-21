@@ -48,47 +48,50 @@ public:
     void increase_seq() noexcept { sequence_.last_seen_seqnum++; }
 
     const char* get_sess_id() const noexcept { return sequence_.session; }
-    char* get_seq() const noexcept { return int_to_strnum(sequence_.last_seen_seqnum); }
+    const char* get_seq() const noexcept { return int_to_strnum(sequence_.last_seen_seqnum); }
 
-private : 
+private:
     static uint64_t strnum_to_int(const char* strnum) noexcept
     {
         uint64_t result = 0;
         for (size_t i = 0; i < 20; ++i)
         {
-            auto c = strnum[i];
+            const char c = strnum[i];
+            if (c == '\0')
+                break;
             if (c >= '0' && c <= '9')
-                result = result * 10 + (strnum[i] - '0');
+                result = result * 10 + static_cast<uint64_t>(c - '0');
         }
         return result;
     }
 
-    static char* int_to_strnum(uint64_t value) noexcept
+    static const char* int_to_strnum(uint64_t value) noexcept
     {
-        static char buffer[21]; 
-        char *p = buffer;
+        static char buffer[21];
+        char* p = buffer;
 
         if (value == 0)
         {
             *p++ = '0';
-            return p;
         }
-
-        char *start = p;
-        while (value > 0)
+        else
         {
-            *p++ = static_cast<char>('0' + (value % 10));
-            value /= 10;
+            while (value > 0)
+            {
+                *p++ = static_cast<char>('0' + (value % 10));
+                value /= 10;
+            }
+
+            for (char *first = buffer, *last = p - 1; first < last; ++first, --last)
+            {
+                const char tmp = *first;
+                *first = *last;
+                *last = tmp;
+            }
         }
 
-        for (char *first = start, *last = p - 1; first < last; ++first, --last)        
-        {
-            char tmp = *first;
-            *first = *last;
-            *last = tmp;
-        }
-
-        return p;
+        *p = '\0';
+        return buffer;
     }
     
 };

@@ -29,7 +29,7 @@ void ParserFlow::start()
     });
 }
 
-void ParserFlow::run() noexcept
+void ParserFlow::run()
 {
     while (running_.load(std::memory_order_acquire))
     {

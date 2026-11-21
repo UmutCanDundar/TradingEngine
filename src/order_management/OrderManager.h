@@ -270,7 +270,9 @@ inline constexpr size_t ORDER_MAP_CAPACITY = 32768;
 inline constexpr size_t OUR_ORDER_MAP_THRESHOLD = 16384;
 inline constexpr size_t PENDING_QUEUE_CAPACITY = 65536;
 
-using spscStorePendingQueue_t = boost::lockfree::spsc_queue<PendingMessage*, boost::lockfree::capacity<PENDING_QUEUE_CAPACITY>>;
+// using spscStorePendingQueue_t = boost::lockfree::spsc_queue<PendingMessage*, boost::lockfree::capacity<PENDING_QUEUE_CAPACITY>>;
+using spscStorePendingQueue_t = CustomSpscQueue<PendingMessage*, PENDING_QUEUE_CAPACITY>;
+
 
 class OrderManager
 {

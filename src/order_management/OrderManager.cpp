@@ -387,7 +387,7 @@ void OrderManager::update_order(MessageWithVenue<NASDAQ::ITCHMessage> &itchMsg) 
                            auto orderkey = OrderKey{
                                              order_id, 
                                              msg->stock_locate, 
-                                             static_cast<uint8_t>(Venue::BIST), 
+                                             static_cast<uint8_t>(Venue::NASDAQ), 
                                              side};
 
                            order = this->add_market_order(orderkey);

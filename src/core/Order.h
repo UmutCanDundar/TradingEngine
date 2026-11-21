@@ -44,7 +44,7 @@ enum class SyncState : uint8_t
     NewSeen = 1,
 };
 
-enum class Side : size_t
+enum class Side : uint8_t
 {
    Buy = 0,
    Sell = 1,
@@ -146,6 +146,8 @@ struct alignas(64) Order // 192B
    Order& operator=(const Order&) = delete;
    
 };
+
+static_assert(sizeof(Order) == 192, "Order layout changed: expected 3 cache lines");
 
 inline constexpr size_t ORDER_QUEUE_CAPACITY = 1024;
 // using spscOrderQueue_t = boost::lockfree::spsc_queue<Order *, boost::lockfree::capacity<ORDER_QUEUE_CAPACITY>>;
