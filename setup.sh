@@ -73,9 +73,16 @@ fi
 if pkg-config --exists clickhouse-cpp 2>/dev/null; then
     warning "clickhouse-cpp found on system — skipping clone. CMake will use system clickhouse-cpp."
 else
+    CLICKHOUSE_DIR="$THIRD_PARTY_DIR/clickhouse/clickhouse-cpp"
+    CLICKHOUSE_CMAKE="$CLICKHOUSE_DIR/CMakeLists.txt"
+
     clone_or_skip "clickhouse-cpp" \
         "https://github.com/ClickHouse/clickhouse-cpp" \
-        "$THIRD_PARTY_DIR/clickhouse/clickhouse-cpp"
+        "$CLICKHOUSE_DIR"
+
+    if [ ! -f "$CLICKHOUSE_CMAKE" ]; then
+        error "ClickHouse CMakeLists.txt not found."
+    fi
 
     # Disable ClickHouse's bundled Abseil integration.
     if ! grep -q '^#IF (WITH_SYSTEM_ABSEIL)' "$CLICKHOUSE_CMAKE"; then
