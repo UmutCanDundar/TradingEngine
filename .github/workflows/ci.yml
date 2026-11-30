@@ -26,15 +26,17 @@ jobs:
             ccache
 
       - name: Detect runner CPU
+        id: cpu
+        shell: bash
         run: |
           CPU_CACHE_KEY=$(lscpu | grep -E '^(Architecture|Model name|Flags):' | sha256sum | cut -c1-16)
-          echo "CPU_CACHE_KEY=$CPU_CACHE_KEY" >> "$GITHUB_ENV"
+          echo "cache_key=$CPU_CACHE_KEY" >> "$GITHUB_OUTPUT"
 
       - name: Restore compiler cache
         uses: actions/cache@v4
         with:
           path: .ccache
-          key: ccache-${{ runner.os }}-gcc14-${{ env.CPU_CACHE_KEY }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt') }}
+          key: ccache-${{ runner.os }}-gcc14-${{ steps.cpu.outputs.cache_key }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt') }}
 
       - name: Configure ccache
         run: |
