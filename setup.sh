@@ -85,11 +85,14 @@ else
     fi
 
     # Disable ClickHouse's bundled Abseil integration.
-    if ! grep -q '^#IF (WITH_SYSTEM_ABSEIL)' "$CLICKHOUSE_CMAKE"; then
-        sed -i '/^IF (WITH_SYSTEM_ABSEIL)/,/^ENDIF ()/s/^/#/' "$CLICKHOUSE_CMAKE"
+    if grep -q '^[[:space:]]*IF (WITH_SYSTEM_ABSEIL)' "$CLICKHOUSE_CMAKE"; then
+        sed -i '/^[[:space:]]*IF (WITH_SYSTEM_ABSEIL)/,/^[[:space:]]*ENDIF ()/s/^/#/' "$CLICKHOUSE_CMAKE"
         info "Disabled ClickHouse Abseil integration."
-    else
-        warning "ClickHouse Abseil integration is already disabled."
+    fi
+
+    # Verify that ClickHouse's bundled Abseil integration is disabled.
+    if grep -q '^[[:space:]]*IF (WITH_SYSTEM_ABSEIL)' "$CLICKHOUSE_CMAKE"; then
+        error "Failed to disable ClickHouse Abseil integration."
     fi
 
     # Disable Abseil debug information.
