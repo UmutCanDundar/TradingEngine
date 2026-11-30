@@ -5,6 +5,8 @@
 
 #include <functional>
 #include <type_traits>
+#include <cstddef>
+#include <variant>
 
 Parser_Dispatch::Parser_Dispatch(spscRxPacketQueue_t &receiver_to_parser, spscMessageQueue_t &parser_to_store, spscFIXRxSessionQueue_t &parser_to_fixbuilder_rx, spscFIXTxSessionQueue_t &parser_to_fixbuilder_tx,
                                  SessionManager &sess_mngr, spscDbQueue_t &db_to_parser, NetworkIO &network_io, Parser_FIX& fixparser, MWV_PoolManager_t &mwv_poolmanager) noexcept
