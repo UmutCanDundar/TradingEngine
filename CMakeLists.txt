@@ -136,7 +136,7 @@ if(spdlog_FOUND AND TARGET spdlog::spdlog_header_only)
                 spdlog::spdlog_header_only
         )
 else()
-    require_onlyheader_dep(spdlog_headers ${SPDLOG_DIR})
+    require_onlyheader_dep(spdlog_headers ${SPDLOG_DIR}/include)
 endif()
 
 #clickhouse 
