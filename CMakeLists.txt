@@ -145,6 +145,9 @@ if(clickhouse-cpp_FOUND AND TARGET clickhouse-cpp-lib)
 else()
     check_compiled_dep(clickhouse-cpp-lib ${CLICKHOUSE_DIR})
 
+     # Disable ClickHouse's Abseil dependency.
+    set(CH_USE_ABSEIL_FOR_BIGNUM OFF CACHE BOOL "Use Abseil for 128-bit integers" FORCE)
+
     set(CMAKE_CXX_FLAGS_BACKUP "${CMAKE_CXX_FLAGS}")
     add_subdirectory(${CLICKHOUSE_DIR})
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS_BACKUP}")

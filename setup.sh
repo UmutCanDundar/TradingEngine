@@ -73,33 +73,9 @@ fi
 if pkg-config --exists clickhouse-cpp 2>/dev/null; then
     warning "clickhouse-cpp found on system — skipping clone. CMake will use system clickhouse-cpp."
 else
-    CLICKHOUSE_DIR="$THIRD_PARTY_DIR/clickhouse/clickhouse-cpp"
-    CLICKHOUSE_CMAKE="$CLICKHOUSE_DIR/CMakeLists.txt"
-
     clone_or_skip "clickhouse-cpp" \
         "https://github.com/ClickHouse/clickhouse-cpp" \
-        "$CLICKHOUSE_DIR"
-
-    if [ ! -f "$CLICKHOUSE_CMAKE" ]; then
-        error "ClickHouse CMakeLists.txt not found."
-    fi
-
-    # Disable ClickHouse's bundled Abseil integration.
-    if grep -q '^[[:space:]]*IF (WITH_SYSTEM_ABSEIL)' "$CLICKHOUSE_CMAKE"; then
-        sed -i '/^[[:space:]]*IF (WITH_SYSTEM_ABSEIL)/,/^[[:space:]]*ENDIF ()/s/^/#/' "$CLICKHOUSE_CMAKE"
-        info "Disabled ClickHouse Abseil integration."
-    fi
-
-    # Verify that ClickHouse's bundled Abseil integration is disabled.
-    if grep -q '^[[:space:]]*IF (WITH_SYSTEM_ABSEIL)' "$CLICKHOUSE_CMAKE"; then
-        error "Failed to disable ClickHouse Abseil integration."
-    fi
-
-    # Disable Abseil debug information.
-    if ! grep -q '^[[:space:]]*#.*print_target_debug_info(absl::int128)' "$CLICKHOUSE_CMAKE"; then
-        sed -i '/^[[:space:]]*print_target_debug_info(absl::int128)/s/^/#/' "$CLICKHOUSE_CMAKE"
-        info "Disabled ClickHouse Abseil debug information."
-    fi
+        "$THIRD_PARTY_DIR/clickhouse/clickhouse-cpp"
 fi
 
 echo ""
