@@ -19,7 +19,23 @@ jobs:
             cmake \
             ninja-build \
             python3 \
-            pkg-config
+            pkg-config \
+            ccache
+
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-gcc13-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-gcc13-
+
+      - name: Configure ccache
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          ln -sf "$(command -v ccache)" "$HOME/.local/bin/g++-13"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ccache --max-size=2G
 
       - name: Setup dependencies
         run: bash ./setup.sh
@@ -29,3 +45,7 @@ jobs:
 
       - name: Run unit tests
         run: bash ./test.sh unit
+
+      - name: Show ccache statistics
+        if: always()
+        run: ccache --show-stats
