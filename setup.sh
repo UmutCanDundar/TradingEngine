@@ -76,6 +76,20 @@ else
     clone_or_skip "clickhouse-cpp" \
         "https://github.com/ClickHouse/clickhouse-cpp" \
         "$THIRD_PARTY_DIR/clickhouse/clickhouse-cpp"
+
+    # Disable ClickHouse's bundled Abseil integration.
+    if ! grep -q '^#IF (WITH_SYSTEM_ABSEIL)' "$CLICKHOUSE_CMAKE"; then
+        sed -i '/^IF (WITH_SYSTEM_ABSEIL)/,/^ENDIF ()/s/^/#/' "$CLICKHOUSE_CMAKE"
+        info "Disabled ClickHouse Abseil integration."
+    else
+        warning "ClickHouse Abseil integration is already disabled."
+    fi
+
+    # Disable Abseil debug information.
+    if ! grep -q '^[[:space:]]*#.*print_target_debug_info(absl::int128)' "$CLICKHOUSE_CMAKE"; then
+        sed -i '/^[[:space:]]*print_target_debug_info(absl::int128)/s/^/#/' "$CLICKHOUSE_CMAKE"
+        info "Disabled ClickHouse Abseil debug information."
+    fi
 fi
 
 echo ""
