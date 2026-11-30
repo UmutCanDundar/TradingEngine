@@ -52,7 +52,7 @@
 #include <cstdint>
 #include <array>
 #include <cstddef>
-#include <immintrin.h>
+//#include <immintrin.h> 
 #include <variant>
 #include <type_traits>
 #include <algorithm>
