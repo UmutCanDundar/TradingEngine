@@ -36,10 +36,24 @@ clone_or_skip()
 if pkg-config --exists boost 2>/dev/null || [ -d "/usr/include/boost" ]; then
     warning "Boost found on system — skipping clone. CMake will use system boost."
 else
+    BOOST_DIR="$THIRD_PARTY_DIR/boost"
+
     clone_or_skip "boost" \
         "https://github.com/boostorg/boost" \
-        "$THIRD_PARTY_DIR/boost" \
+        "$BOOST_DIR" \
         "--recurse-submodules"
+
+    if [ ! -f "$BOOST_DIR/b2" ]; then
+        info "Bootstrapping Boost..."
+        (cd "$BOOST_DIR" && ./bootstrap.sh) || error "Failed to bootstrap Boost."
+    fi
+
+    info "Preparing Boost headers..."
+    (cd "$BOOST_DIR" && ./b2 headers) || error "Failed to prepare Boost headers."
+
+    if [ ! -f "$BOOST_DIR/boost/lockfree/spsc_queue.hpp" ]; then
+        error "Boost headers are incomplete."
+    fi
 fi
 
 # ── abseil-cpp ────────────────────────────────────────────────────────────────
