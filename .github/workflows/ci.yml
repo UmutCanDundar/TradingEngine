@@ -7,6 +7,9 @@ jobs:
   unit-tests:
     runs-on: ubuntu-24.04
 
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -15,7 +18,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            g++-13 \
+            g++-14 \
             cmake \
             ninja-build \
             python3 \
@@ -25,23 +28,25 @@ jobs:
       - name: Restore compiler cache
         uses: actions/cache@v4
         with:
-          path: ~/.cache/ccache
-          key: ccache-${{ runner.os }}-gcc13-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt') }}
+          path: .ccache
+          key: ccache-${{ runner.os }}-gcc14-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt') }}
           restore-keys: |
-            ccache-${{ runner.os }}-gcc13-
+            ccache-${{ runner.os }}-gcc14-
 
       - name: Configure ccache
         run: |
-          mkdir -p "$HOME/.local/bin"
-          ln -sf "$(command -v ccache)" "$HOME/.local/bin/g++-13"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           ccache --max-size=2G
+          ccache --show-config
 
       - name: Setup dependencies
         run: bash ./setup.sh
 
       - name: Build
-        run: bash ./build.sh release
+        env:
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: |
+          bash ./build.sh release
+          grep '^CMAKE_CXX_COMPILER_LAUNCHER:' build/CMakeCache.txt
 
       - name: Run unit tests
         run: bash ./test.sh unit
