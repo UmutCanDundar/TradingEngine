@@ -257,7 +257,7 @@ std::array<MessageWithVenue<MessageTypes_t>, 20> ord_manager_traffic = []()
     EXPECT_EQ(order->venue,              Venue::BIST);
     EXPECT_EQ(order->isOurOrder,         false);
     EXPECT_EQ(order->protocol,           Protocol::ITCH);
-    EXPECT_EQ(order->order_type,         OrderType::Market);
+    EXPECT_EQ(order->order_type,         OrderType::Limit);
     EXPECT_EQ(order->time_in_force,      TimeInForce::Unknown);
     EXPECT_EQ(order->order_id,           42);
     EXPECT_EQ(order->timestamp,          100);
@@ -324,7 +324,7 @@ std::array<MessageWithVenue<MessageTypes_t>, 20> ord_manager_traffic = []()
     EXPECT_EQ(order->venue,              Venue::NASDAQ);
     EXPECT_EQ(order->isOurOrder,         false);
     EXPECT_EQ(order->protocol,           Protocol::ITCH);
-    EXPECT_EQ(order->order_type,         OrderType::Market);
+    EXPECT_EQ(order->order_type,         OrderType::Limit);
     EXPECT_EQ(order->time_in_force,      TimeInForce::Unknown);
     EXPECT_EQ(order->order_id,           99);
     EXPECT_EQ(order->timestamp,          100);
@@ -390,7 +390,7 @@ std::array<MessageWithVenue<MessageTypes_t>, 20> ord_manager_traffic = []()
     EXPECT_EQ(order->venue,              Venue::BIST);
     EXPECT_EQ(order->isOurOrder,         false);
     EXPECT_EQ(order->protocol,           Protocol::ITCH);
-    EXPECT_EQ(order->order_type,         OrderType::Market);
+    EXPECT_EQ(order->order_type,         OrderType::Limit);
     EXPECT_EQ(order->time_in_force,      TimeInForce::Unknown);
     EXPECT_EQ(order->order_id,           42);
     EXPECT_EQ(order->timestamp,          100);
@@ -462,7 +462,7 @@ std::array<MessageWithVenue<MessageTypes_t>, 20> ord_manager_traffic = []()
     EXPECT_EQ(order->venue,              Venue::NASDAQ);
     EXPECT_EQ(order->isOurOrder,         false);
     EXPECT_EQ(order->protocol,           Protocol::ITCH);
-    EXPECT_EQ(order->order_type,         OrderType::Market);
+    EXPECT_EQ(order->order_type,         OrderType::Limit);
     EXPECT_EQ(order->time_in_force,      TimeInForce::Unknown);
     EXPECT_EQ(order->order_id,           99);
     EXPECT_EQ(order->timestamp,          100);
@@ -527,7 +527,7 @@ std::array<MessageWithVenue<MessageTypes_t>, 20> ord_manager_traffic = []()
     EXPECT_EQ(order->venue,              Venue::BIST);
     EXPECT_EQ(order->isOurOrder,         false);
     EXPECT_EQ(order->protocol,           Protocol::ITCH);
-    EXPECT_EQ(order->order_type,         OrderType::Market);
+    EXPECT_EQ(order->order_type,         OrderType::Limit);
     EXPECT_EQ(order->time_in_force,      TimeInForce::Unknown);
     EXPECT_EQ(order->order_id,           42);
     EXPECT_EQ(order->timestamp,          100);
@@ -598,7 +598,7 @@ std::array<MessageWithVenue<MessageTypes_t>, 20> ord_manager_traffic = []()
     EXPECT_EQ(order->venue,              Venue::NASDAQ);
     EXPECT_EQ(order->isOurOrder,         false);
     EXPECT_EQ(order->protocol,           Protocol::ITCH);
-    EXPECT_EQ(order->order_type,         OrderType::Market);
+    EXPECT_EQ(order->order_type,         OrderType::Limit);
     EXPECT_EQ(order->time_in_force,      TimeInForce::Unknown);
     EXPECT_EQ(order->order_id,           99);
     EXPECT_EQ(order->timestamp,          100);
