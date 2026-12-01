@@ -14,11 +14,8 @@ jobs:
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_COMPILERCHECK: content
       CCACHE_NOHASHDIR: "true"
       CCACHE_MAXSIZE: 2G
-      CC: gcc-14
-      CXX: g++-14
 
     steps:
       - name: Checkout repository
@@ -27,22 +24,36 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++-14 cmake ninja-build python3 pkg-config ccache
+          sudo apt-get install -y \
+            g++-14 \
+            cmake \
+            ninja-build \
+            python3 \
+            pkg-config \
+            ccache
+
+      - name: Detect runner CPU
+        id: cpu
+        shell: bash
+        run: |
+          CPU_KEY=$(lscpu | grep -E '^(Architecture|Model name|Flags):' | sha256sum | cut -c1-16)
+          echo "cache_key=$CPU_KEY" >> "$GITHUB_OUTPUT"
+          # CPU parmak izini ccache hash'ine de kat: baska CPU'nun objesi asla hit olmaz
+          echo "CCACHE_COMPILERCHECK=string:$(g++-14 -dumpfullversion)-$CPU_KEY" >> "$GITHUB_ENV"
 
       - name: Restore compiler cache
-        id: ccache-restore
         uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: ccache-${{ runner.os }}-gcc14-${{ github.ref_name }}-${{ github.sha }}
+          key: ccache-v2-${{ runner.os }}-gcc14-${{ steps.cpu.outputs.cache_key }}-${{ github.ref_name }}-${{ github.sha }}
           restore-keys: |
-            ccache-${{ runner.os }}-gcc14-${{ github.ref_name }}-
-            ccache-${{ runner.os }}-gcc14-
+            ccache-v2-${{ runner.os }}-gcc14-${{ steps.cpu.outputs.cache_key }}-${{ github.ref_name }}-
+            ccache-v2-${{ runner.os }}-gcc14-${{ steps.cpu.outputs.cache_key }}-
 
-      - name: Reset ccache stats
+      - name: Configure ccache
         run: |
           ccache --zero-stats
-          ccache --show-config | grep -E 'cache_dir|max_size|base_dir'
+          ccache --show-config
 
       - name: Setup dependencies
         run: bash ./setup.sh
@@ -50,10 +61,9 @@ jobs:
       - name: Build
         env:
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
-          CMAKE_C_COMPILER_LAUNCHER: ccache
         run: |
           bash ./build.sh release
-          grep -E '^CMAKE_(C|CXX)_COMPILER_LAUNCHER:' build/CMakeCache.txt
+          grep '^CMAKE_CXX_COMPILER_LAUNCHER:' build/CMakeCache.txt
 
       - name: Run unit tests
         run: bash ./test.sh unit
@@ -67,4 +77,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .ccache
-          key: ccache-${{ runner.os }}-gcc14-${{ github.ref_name }}-${{ github.sha }}
+          key: ccache-v2-${{ runner.os }}-gcc14-${{ steps.cpu.outputs.cache_key }}-${{ github.ref_name }}-${{ github.sha }}
