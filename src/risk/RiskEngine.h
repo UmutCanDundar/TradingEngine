@@ -46,6 +46,7 @@
 #include "Protocol-Venue.h"
 #include "common.h"
 #include "Limits.h"
+#include "CustomSpscQueue.h"
 
 #include <array>
 #include <cstdint>
@@ -55,7 +56,6 @@
 #include <x86intrin.h>
 
 #include <boost/lockfree/spsc_queue.hpp>
-#include "CustomSpscQueue.h"
 #include <absl/container/flat_hash_map.h>
 
 class OrderManager;
