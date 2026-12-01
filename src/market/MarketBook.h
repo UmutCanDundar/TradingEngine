@@ -30,11 +30,9 @@
 
 #include "Order.h"
 #include "common.h"
-#include "HashTables.h"
 #include "Protocol-Venue.h"
 
 #include <array>
-#include <vector>
 #include <cstdint>
 #include <atomic>
 
