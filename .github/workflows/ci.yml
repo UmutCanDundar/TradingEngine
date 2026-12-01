@@ -3,19 +3,9 @@ name: TradingEngine CI
 on:
   push:
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   unit-tests:
     runs-on: ubuntu-24.04
-
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_NOHASHDIR: "true"
-      CCACHE_MAXSIZE: 2G
 
     steps:
       - name: Checkout repository
@@ -29,65 +19,13 @@ jobs:
             cmake \
             ninja-build \
             python3 \
-            pkg-config \
-            ccache
-
-      - name: Detect runner CPU
-        id: cpu
-        shell: bash
-        run: |
-          # Sadece ISA ile ilgili bayraklar: model adi farkli olsa da ayni komut seti ayni cache'i paylasir
-          ISA=$(grep -m1 '^flags' /proc/cpuinfo | tr ' ' '\n' \
-            | grep -E '^(sse|ssse|avx|bmi|fma|f16c|popcnt|lzcnt|movbe|abm|adx|aes|pclmul|sha|vaes|vpclmul|gfni|rdrand|rdseed|clmul|xsave|erms|fsrm)' \
-            | sort | tr '\n' ' ')
-          CPU_KEY=$(echo "$ISA" | sha256sum | cut -c1-16)
-          echo "cache_key=$CPU_KEY" >> "$GITHUB_OUTPUT"
-          # Ayni ISA disindaki CPU'nun objesi ccache'te asla hit olmasin
-          echo "CCACHE_COMPILERCHECK=string:$(g++-14 -dumpfullversion)-$CPU_KEY" >> "$GITHUB_ENV"
-          echo "CPU model : $(lscpu | grep 'Model name')"
-          echo "ISA key   : $CPU_KEY"
-
-      - name: Restore compiler cache
-        id: ccache-restore
-        uses: actions/cache/restore@v4
-        with:
-          path: .ccache
-          key: ccache-v3-${{ runner.os }}-gcc14-${{ steps.cpu.outputs.cache_key }}-${{ github.sha }}
-          restore-keys: |
-            ccache-v3-${{ runner.os }}-gcc14-${{ steps.cpu.outputs.cache_key }}-
-
-      - name: Cache restore result
-        run: |
-          echo "cache-hit (exact): '${{ steps.ccache-restore.outputs.cache-hit }}'"
-          echo "matched key      : '${{ steps.ccache-restore.outputs.cache-matched-key }}'"
-          du -sh .ccache 2>/dev/null || echo ".ccache yok (cache bos basliyor)"
-
-      - name: Configure ccache
-        run: |
-          ccache --zero-stats
-          ccache --show-config | grep -E 'cache_dir|max_size|base_dir|compiler_check|hash_dir'
+            pkg-config
 
       - name: Setup dependencies
         run: bash ./setup.sh
 
       - name: Build
-        env:
-          CMAKE_CXX_COMPILER_LAUNCHER: ccache
-          CMAKE_C_COMPILER_LAUNCHER: ccache
-        run: |
-          bash ./build.sh release
-          grep -E '^CMAKE_(C|CXX)_COMPILER_LAUNCHER:' build/CMakeCache.txt
+        run: bash ./build.sh release
 
       - name: Run unit tests
         run: bash ./test.sh unit
-
-      - name: Show ccache statistics
-        if: always()
-        run: ccache --show-stats
-
-      - name: Save compiler cache
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: .ccache
-          key: ccache-v3-${{ runner.os }}-gcc14-${{ steps.cpu.outputs.cache_key }}-${{ github.sha }}
