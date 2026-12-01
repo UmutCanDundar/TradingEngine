@@ -1,12 +1,11 @@
 #include "MessageWithVenue.h"
 #include "Order.h"
+#include "CustomSpscQueue.h"
 
 #include <variant>
 #include <cstddef>
 
 #include <boost/lockfree/spsc_queue.hpp>
-#include "CustomSpscQueue.h"
-
 
 #pragma once
 
